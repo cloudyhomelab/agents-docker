@@ -83,7 +83,13 @@ function _agent_run() {
             config=(-v codex_config:/home/agent/.codex)
             ;;
         gemini)
-            config=(-v gemini_config:/home/agent/.gemini)
+            # Without a keychain gemini encrypts its OAuth token with a key
+            # salted by the hostname, which is otherwise a new container ID
+            # every run.
+            config=(
+                -v gemini_config:/home/agent/.gemini
+                --hostname gemini
+            )
             ;;
     esac
 
