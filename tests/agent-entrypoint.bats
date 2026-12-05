@@ -5,8 +5,9 @@
 #
 # The JDK resolution order of scripts/agent-entrypoint: the environment, then
 # .sdkmanrc, then .java-version, then LTS, against a fake /opt/java; and the
-# git identity it passes on from GIT_USER_NAME and GIT_USER_EMAIL; and the
-# AGENT_CONFIG_REPO links, against a local repo standing in for the remote.
+# git identity it passes on from GIT_USER_NAME and GIT_USER_EMAIL; the
+# AGENT_CONFIG_REPO links, against a local repo standing in for the remote; and
+# the llama-swap provider, against a file:// URL standing in for the server.
 
 source "${BATS_TEST_DIRNAME}/../scripts/agent-entrypoint"
 
@@ -19,9 +20,12 @@ setup() {
   ln -s 25 "${java_dir}/lts"
   ln -s 26 "${java_dir}/latest"
   claude_dir="${TMP}/claude"
+  opencode_dir="${TMP}/opencode"
+  llama_swap_config="${TMP}/llama-swap.json"
   cd "${TMP}/project"
   # Whatever the host has must not leak into the git identity tests.
-  unset GIT_USER_NAME GIT_USER_EMAIL GIT_CONFIG_COUNT AGENT_CONFIG_REPO
+  unset GIT_USER_NAME GIT_USER_EMAIL GIT_CONFIG_COUNT AGENT_CONFIG_REPO \
+    LLAMA_SWAP_URL OPENCODE_CONFIG
   export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 }
 
@@ -266,4 +270,70 @@ commit_remote() {
   run main true
   [ "$status" -eq 0 ]
   [ ! -e "${claude_dir}" ]
+}
+
+# A server listing two models, one with a display name, plus the opencode
+# config directory the opencode image has.
+make_llama_swap() {
+  mkdir -p "${opencode_dir}" "${TMP}/server/v1"
+  cat > "${TMP}/server/v1/models" <<'EOF'
+{"object":"list","data":[
+  {"id":"qwen3-coder","object":"model","name":"Qwen3 Coder"},
+  {"id":"gemma","object":"model"}
+]}
+EOF
+  export LLAMA_SWAP_URL="file://${TMP}/server"
+}
+
+@test "LLAMA_SWAP_URL becomes an opencode provider with the server's models" {
+  make_llama_swap
+  run main sh -c 'echo "${OPENCODE_CONFIG}"'
+  [ "$status" -eq 0 ]
+  [ "${lines[-1]}" = "${llama_swap_config}" ]
+  run jq -c '.providers["llama-swap"] | [.settings.baseURL, .models]' "${llama_swap_config}"
+  [ "$output" = "[\"file://${TMP}/server/v1\",{\"qwen3-coder\":{\"name\":\"Qwen3 Coder\"},\"gemma\":{}}]" ]
+}
+
+@test "a trailing /v1 or slash on LLAMA_SWAP_URL is not doubled" {
+  make_llama_swap
+  export LLAMA_SWAP_URL="file://${TMP}/server/v1/"
+  run main true
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.providers["llama-swap"].settings.baseURL' "${llama_swap_config}")" = "file://${TMP}/server/v1" ]
+}
+
+@test "an unreachable server starts opencode without the provider" {
+  make_llama_swap
+  export LLAMA_SWAP_URL="file://${TMP}/missing"
+  run main sh -c 'echo "config=${OPENCODE_CONFIG:-}"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"could not list the models of file://${TMP}/missing"* ]]
+  [ "${lines[-1]}" = "config=" ]
+}
+
+@test "a reply that is no model list starts opencode without the provider" {
+  make_llama_swap
+  echo '{"object":"list","data":[]}' > "${TMP}/server/v1/models"
+  run main sh -c 'echo "config=${OPENCODE_CONFIG:-}"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"gave no model list"* ]]
+  [ "${lines[-1]}" = "config=" ]
+  [ ! -e "${llama_swap_config}" ]
+}
+
+@test "an OPENCODE_CONFIG already set is kept" {
+  make_llama_swap
+  export OPENCODE_CONFIG=/elsewhere.json
+  run main sh -c 'echo "${OPENCODE_CONFIG}"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"OPENCODE_CONFIG is already set"* ]]
+  [ "${lines[-1]}" = "/elsewhere.json" ]
+}
+
+@test "without the opencode config directory, as in the other images, nothing is added" {
+  make_llama_swap
+  rm -rf "${opencode_dir}"
+  run main sh -c 'echo "config=${OPENCODE_CONFIG:-}"'
+  [ "$status" -eq 0 ]
+  [ "${lines[-1]}" = "config=" ]
 }

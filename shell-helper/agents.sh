@@ -12,6 +12,7 @@
 #     AGENT_MEMORY=16g gemini
 #     AGENT_RUNTIME=docker claude
 #     AGENT_CONFIG_REPO=https://github.com/you/agent-config.git claude
+#     LLAMA_SWAP_URL=http://host.containers.internal:8080 opencode
 
 function _agent_check_workspace() {
     local tool="$1"
@@ -97,6 +98,7 @@ function _agent_run() {
                 -v opencode_config:/home/agent/.config/opencode
                 -v opencode_data:/home/agent/.local/share/opencode
                 -v opencode_state:/home/agent/.local/state/opencode
+                -e LLAMA_SWAP_URL
             )
             ;;
     esac
