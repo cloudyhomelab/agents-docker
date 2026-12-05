@@ -23,6 +23,7 @@ CHECKS=(
   "CLAUDE_VERSION      @anthropic-ai/claude-code"
   "CODEX_VERSION       @openai/codex"
   "GEMINI_VERSION      @google/gemini-cli"
+  "OPENCODE_VERSION    opencode-ai"
 )
 
 latest_version() {

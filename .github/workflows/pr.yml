@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Skipped on the bump branch, which labels itself with only the agents it
-      # bumped; the path rules would widen that to all three.
+      # bumped; the path rules would widen that to all of them.
       - name: label the agents this pull request affects
         id: labeler
         if: github.head_ref != 'chore/bump-agent-versions'
@@ -58,7 +58,7 @@ jobs:
           base="false"
           for label in ${LABELS//,/ }; do
             case "${label}" in
-              claude | codex | gemini) agents="${agents:+${agents},}${label}" ;;
+              claude | codex | gemini | opencode) agents="${agents:+${agents},}${label}" ;;
               base) base="true" ;;
             esac
           done

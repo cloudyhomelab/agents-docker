@@ -10,7 +10,7 @@ on:
       agents:
         description: "Agents to build (comma-separated)"
         type: string
-        default: "claude,codex,gemini"
+        default: "claude,codex,gemini,opencode"
   pull_request:
     types:
       - closed
@@ -71,7 +71,7 @@ jobs:
           candidates="${DISPATCH_AGENTS:-${LABELS}}"
           for label in ${candidates//,/ }; do
             case "${label}" in
-              claude | codex | gemini) agents="${agents:+${agents},}${label}" ;;
+              claude | codex | gemini | opencode) agents="${agents:+${agents},}${label}" ;;
             esac
           done
 

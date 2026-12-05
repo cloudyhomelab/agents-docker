@@ -19,12 +19,13 @@ variable "BASE_DIGEST" { default = "sha256:13af08c602ee33689a004c0b7ffad3f2b931b
 variable "CLAUDE_VERSION" { default = "2.1.336" }
 variable "CODEX_VERSION" { default = "0.174.0" }
 variable "GEMINI_VERSION" { default = "0.72.0" }
+variable "OPENCODE_VERSION" { default = "1.19.6" }
 
 variable "LOCAL" { default = true }
 
 variable "BUILD_AGENTS" {
   type    = list(string)
-  default = ["claude", "codex", "gemini"]
+  default = ["claude", "codex", "gemini", "opencode"]
 }
 
 # The versions stay in one variable each so the update workflow can sed them
@@ -35,6 +36,7 @@ function "agent_version" {
     claude = CLAUDE_VERSION
     codex  = CODEX_VERSION
     gemini = GEMINI_VERSION
+    opencode = OPENCODE_VERSION
   }[name]
 }
 
@@ -72,6 +74,7 @@ target "agent" {
     CLAUDE_VERSION = CLAUDE_VERSION
     CODEX_VERSION = CODEX_VERSION
     GEMINI_VERSION = GEMINI_VERSION
+    OPENCODE_VERSION = OPENCODE_VERSION
   }
 
   target = agent
