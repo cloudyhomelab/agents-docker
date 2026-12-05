@@ -28,7 +28,7 @@ env:
   REGISTRY: docker.io
 
 jobs:
-  publish:
+  select:
     # merged is only ever set on the pull request path, and ref_name is only
     # main on a dispatch started from main: a closed event runs on the pull
     # request's own merge ref.
@@ -43,7 +43,10 @@ jobs:
 
     permissions:
       contents: read
-      id-token: write
+
+    outputs:
+      agents: ${{ steps.select.outputs.agents }}
+      revision: ${{ steps.select.outputs.revision }}
 
     steps:
       - name: checkout repository
@@ -87,8 +90,32 @@ jobs:
           # this job actually publishes.
           echo "revision=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
 
+  # Native per-platform builds: arm64 under emulation starved the runner and
+  # could not be smoke tested.
+  build:
+    needs: select
+    if: needs.select.outputs.agents != ''
+
+    strategy:
+      matrix:
+        include:
+          - platform: amd64
+            runs-on: ubuntu-latest
+          - platform: arm64
+            runs-on: ubuntu-24.04-arm
+
+    runs-on: ${{ matrix.runs-on }}
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.select.outputs.revision }}
+
       - name: set up docker buildx
-        if: steps.select.outputs.agents != ''
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver: docker-container
@@ -97,27 +124,21 @@ jobs:
       # from Docker Hub, and an anonymous pull shares its rate limit with every
       # other runner on the same address.
       - name: login to docker hub
-        if: steps.select.outputs.agents != ''
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # The published build cannot be smoke tested directly: a multi-platform
-      # image cannot be loaded into the daemon, and pulling it back after the
-      # push would find the fault only once :latest had already moved. So the
-      # host platform is built and loaded first, tested, and only then pushed.
-      # The push reuses this build from the builder's own cache, so the amd64
-      # layers it publishes are the ones that were tested; arm64 is untested.
+      # Loaded and tested before the push, which reuses these layers from the
+      # builder's cache, so the published layers are the tested ones.
       # No layer cache: the one layer each agent adds has inputs that change
       # every time, and the base beneath it is pulled, not built.
-      - name: build the host platform for the smoke test
-        if: steps.select.outputs.agents != ''
+      - name: build for the smoke test
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
-          BUILD_AGENTS: ${{ steps.select.outputs.agents }}
-          REVISION: ${{ steps.select.outputs.revision }}
+          BUILD_AGENTS: ${{ needs.select.outputs.agents }}
+          REVISION: ${{ needs.select.outputs.revision }}
           LOCAL: true
         with:
           targets: default
@@ -125,21 +146,20 @@ jobs:
           load: true
 
       - name: smoke test the built images
-        if: steps.select.outputs.agents != ''
         env:
-          AGENTS: ${{ steps.select.outputs.agents }}
+          AGENTS: ${{ needs.select.outputs.agents }}
         run: |
           set -euo pipefail
           .github/scripts/smoke-test.sh ${AGENTS//,/ }
 
-      - name: build and push
-        if: steps.select.outputs.agents != ''
-        id: bake
+      # LOCAL: push only the runner's own platform.
+      - name: push the architecture tag
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
-          BUILD_AGENTS: ${{ steps.select.outputs.agents }}
-          REVISION: ${{ steps.select.outputs.revision }}
-          LOCAL: false
+          BUILD_AGENTS: ${{ needs.select.outputs.agents }}
+          REVISION: ${{ needs.select.outputs.revision }}
+          LOCAL: true
+          ARCH: ${{ matrix.platform }}
         with:
           targets: default
           push: true
@@ -147,40 +167,58 @@ jobs:
             *.attest=type=provenance,mode=max
             *.attest=type=sbom,generator=docker/scout-sbom-indexer:latest
 
+  # Needs every platform, so :latest never moves to an image missing one.
+  merge:
+    needs:
+      - select
+      - build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.select.outputs.revision }}
+
+      - name: login to docker hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: install cosign
-        if: steps.select.outputs.agents != ''
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
-      - name: sign published image(s) (keyless)
-        if: steps.select.outputs.agents != ''
+      # The index is signed, not each platform's image.
+      - name: tag and sign the multi-platform images (keyless)
+        env:
+          BUILD_AGENTS: ${{ needs.select.outputs.agents }}
+          # Must match the build matrix.
+          PLATFORMS: amd64 arm64
         run: |
           set -euo pipefail
 
-          # Interpolated rather than passed through env:, which failed in
-          # 432b779 with "Argument list too long" -- the metadata does not fit
-          # in the environment the runner starts bash with.
+          tags_of() {
+            ARCH="$1" docker buildx bake --progress=quiet --print \
+              | jq -er --arg target "$2" '.target[$target].tags[]'
+          }
 
-          cat > bake-metadata.json <<'JSON'
-          ${{ steps.bake.outputs.metadata }}
-          JSON
+          for agent in ${BUILD_AGENTS//,/ }; do
+            mapfile -t tags < <(tags_of "" "${agent}")
+            sources=()
+            for platform in ${PLATFORMS}; do
+              sources+=("$(tags_of "${platform}" "${agent}")")
+            done
 
-          # Extract tag@digest refs from Bake metadata and sign them. Only the
-          # targets are objects: a build with warnings also gets a top-level
-          # buildx.build.warnings array.
-          jq -r '
-            to_entries[]
-            | select(.value | type == "object")
-            | .value as $v
-            | ($v["containerimage.digest"] // empty) as $digest
-            | ($v["image.name"] // empty) as $names
-            | if ($digest == "" or $names == "") then empty else
-                (if ($names|type) == "string" then ($names|split(",")) else $names end)
-                | map(gsub("^\\s+|\\s+$"; ""))
-                | map(select(length>0))
-                | .[]
-                | "\(.)@\($digest)"
-              end
-          ' bake-metadata.json | sort -u | while read -r ref; do
-            echo "Signing ${ref}"
-            cosign sign --yes "${ref}"
+            docker buildx imagetools create "${tags[@]/#/--tag=}" "${sources[@]}"
+
+            repo="${tags[0]%:*}"
+            digest=$(docker buildx imagetools inspect "${tags[0]}" --format '{{json .Manifest}}' | jq -er .digest)
+            echo "Signing ${repo}@${digest}"
+            cosign sign --yes "${repo}@${digest}"
           done
