@@ -260,7 +260,7 @@ commit_remote() {
   [ "$(cat "${claude_dir}/skills/alpha/SKILL.md")" = "alpha" ]
 }
 
-@test "without ~/.claude, as in the codex and gemini images, nothing is cloned" {
+@test "without ~/.claude, as in the non-claude images, nothing is cloned" {
   make_config_remote
   rm -rf "${claude_dir}"
   run main true

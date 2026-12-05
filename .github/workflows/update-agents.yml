@@ -73,7 +73,7 @@ jobs:
           # carry.
           {
             echo 'labels<<BUMP_LABELS'
-            awk '$1 == "base" { print "claude\ncodex\ngemini"; next } { print $1 }' "${BUMP_LOG}" | sort -u
+            awk '$1 == "base" { print "claude\ncodex\ngemini\nopencode"; next } { print $1 }' "${BUMP_LOG}" | sort -u
             echo 'BUMP_LABELS'
           } >> "${GITHUB_OUTPUT}"
 

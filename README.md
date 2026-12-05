@@ -1,10 +1,11 @@
 # Agent CLI Docker Images
 
-Docker images for three AI agent CLIs, published on Docker Hub:
+Docker images for four AI agent CLIs, published on Docker Hub:
 
 - `docker.io/binarycodes/claude`
 - `docker.io/binarycodes/codex`
 - `docker.io/binarycodes/gemini`
+- `docker.io/binarycodes/opencode`
 
 ## Available Images
 
@@ -43,7 +44,7 @@ docker run --rm -it \
 
 ## Quick Start
 
-Substitute `codex` or `gemini` for `claude`:
+Substitute `codex`, `gemini` or `opencode` for `claude`:
 
 ```bash
 docker run --rm -it docker.io/binarycodes/claude:latest
@@ -60,7 +61,7 @@ docker run --rm -it \
 
 ### Shell helper
 
-[`shell-helper/agents.sh`](shell-helper/agents.sh) defines `claude`, `codex` and `gemini` wrappers.
+[`shell-helper/agents.sh`](shell-helper/agents.sh) defines `claude`, `codex`, `gemini` and `opencode` wrappers.
 Source it from `~/.bashrc` or `~/.zshrc`:
 
 ```bash
@@ -95,6 +96,7 @@ Behaviour:
 - **Git identity**: Taken from git config for the project, so per-repo and `includeIf` identities apply.
 - **Volumes**
   - One config volume per CLI (settings, credentials), plus separate Go and cache volumes.
+  - opencode follows the XDG layout, so it gets three: config, data (credentials, sessions) and state.
   - Host `~/.m2` is shared when it exists.
   - Toolchains and CLIs are outside the volumes, so `--pull always` refreshes them.
 - **Security**
@@ -128,7 +130,7 @@ cosign verify \
   docker.io/binarycodes/claude:latest
 ```
 
-- Substitute `codex` / `gemini` for `claude`, and a version tag for `latest`.
+- Substitute `codex` / `gemini` / `opencode` for `claude`, and a version tag for `latest`.
 - Older tags were signed by `build.yml`; use that file name for them.
 - `docker.io/binarycodes/agent-base` (the toolchain base image) is signed by `publish-base.yml`.
 - The identity stops at `@refs/` because the ref depends on the trigger (merged PR or `workflow_dispatch`). `cosign verify` prints the matched identity; pin it further once you've seen it.

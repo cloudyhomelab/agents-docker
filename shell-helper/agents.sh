@@ -91,6 +91,14 @@ function _agent_run() {
                 --hostname gemini
             )
             ;;
+        opencode)
+            # XDG layout: config, then credentials and sessions, then TUI state
+            config=(
+                -v opencode_config:/home/agent/.config/opencode
+                -v opencode_data:/home/agent/.local/share/opencode
+                -v opencode_state:/home/agent/.local/state/opencode
+            )
+            ;;
     esac
 
     # a missing bind source would be created root-owned
@@ -149,4 +157,8 @@ function codex() {
 
 function gemini() {
     _agent_run gemini "${GEMINI_IMAGE_TAG:-latest}" "$@"
+}
+
+function opencode() {
+    _agent_run opencode "${OPENCODE_IMAGE_TAG:-latest}" "$@"
 }
