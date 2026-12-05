@@ -23,6 +23,10 @@ variable "OPENCODE_VERSION" { default = "1.19.6" }
 
 variable "LOCAL" { default = true }
 
+# Set per platform by the publish workflow: the image gets only an architecture
+# tag, and a later job joins the platforms under the real tags.
+variable "ARCH" { default = "" }
+
 variable "BUILD_AGENTS" {
   type    = list(string)
   default = ["claude", "codex", "gemini", "opencode"]
@@ -78,7 +82,9 @@ target "agent" {
   }
 
   target = agent
-  tags = [
+  tags = ARCH != "" ? [
+    "${REGISTRY}/${NAMESPACE}/${agent}:${agent_version(agent)}-${ARCH}",
+  ] : [
     "${REGISTRY}/${NAMESPACE}/${agent}:latest",
     "${REGISTRY}/${NAMESPACE}/${agent}:${agent_version(agent)}",
   ]

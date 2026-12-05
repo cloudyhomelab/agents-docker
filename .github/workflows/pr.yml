@@ -109,10 +109,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends bats
           bats tests
 
-  # One native build per published platform. The publish workflow builds arm64
-  # under emulation and pushes it untested, so this is the only place an
-  # arm64-only fault -- a JDK the vendor does not ship for aarch64, an agent CLI
-  # without a native binary -- can be caught before it reaches :latest.
+  # One native build per published platform, to catch arm64-only faults (a JDK
+  # with no aarch64 build, an agent CLI with no native binary) before merge; the
+  # base publish pushes arm64 untested.
   # Waits for lint as well, so code the linters reject is never built.
   build:
     needs:
