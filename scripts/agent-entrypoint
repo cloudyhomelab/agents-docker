@@ -13,9 +13,17 @@
 #
 # In the claude image it also links the CLAUDE.md, statusline.sh and skills of
 # the AGENT_CONFIG_REPO git repo, when that is set, into ~/.claude.
+#
+# In the opencode image it also adds the models of the llama-swap server at
+# LLAMA_SWAP_URL, when that is set, as an opencode provider.
 
 java_dir="/opt/java"
 claude_dir="/home/agent/.claude"
+opencode_dir="/home/agent/.config/opencode"
+# outside the config volume, so a stale model list never outlives its run
+llama_swap_config="/tmp/opencode-llama-swap.json"
+# seconds; an unreachable server must not hold up the session for long
+llama_swap_timeout=5
 
 # Each file is parsed rather than merely probed for: a .sdkmanrc that sets only
 # other candidates must not shadow a .java-version sitting beside it.
@@ -117,6 +125,47 @@ sync_agent_config() {
     return 0
 }
 
+# Passed as OPENCODE_CONFIG, which opencode merges over the global config, so
+# the user's own files are never written. No context limits: /v1/models does
+# not report them.
+configure_llama_swap() {
+    [[ -n ${LLAMA_SWAP_URL:-} && -d ${opencode_dir} ]] || return 0
+    if [[ -n ${OPENCODE_CONFIG:-} ]]; then
+        warn "OPENCODE_CONFIG is already set, leaving out llama-swap"
+        return 0
+    fi
+
+    local base="${LLAMA_SWAP_URL%/}"
+    base="${base%/v1}"
+    local models
+    if ! models=$(curl -fsS --max-time "${llama_swap_timeout}" "${base}/v1/models"); then
+        warn "could not list the models of ${base}, starting without llama-swap"
+        return 0
+    fi
+
+    if ! jq --arg url "${base}/v1" '
+        if (.data | length) == 0 then error("no models") else . end
+        | {
+            "$schema": "https://opencode.ai/config.json",
+            providers: {
+                "llama-swap": {
+                    name: "llama-swap",
+                    package: "@opencode/ai/providers/openai-compatible",
+                    settings: {baseURL: $url},
+                    models: (.data | map({
+                        key: .id,
+                        value: (if (.name // "") == "" then {} else {name} end)
+                    }) | from_entries)
+                }
+            }
+        }' <<<"${models}" > "${llama_swap_config}" 2> /dev/null; then
+        rm -f "${llama_swap_config}"
+        warn "${base}/v1/models gave no model list, starting without llama-swap"
+        return 0
+    fi
+    export OPENCODE_CONFIG="${llama_swap_config}"
+}
+
 main() {
     set -euo pipefail
     local requested="${JAVA_VERSION:-}"
@@ -136,10 +185,11 @@ main() {
 
     configure_git_identity
     sync_agent_config
+    configure_llama_swap
     exec "$@"
 }
 
 # tests/agent-entrypoint.bats sources this file for the functions above; only a
-# direct run selects a JDK, sets the git identity, syncs the agent config and
-# execs.
+# direct run selects a JDK, sets the git identity, syncs the agent config, adds
+# llama-swap and execs.
 [[ ${BASH_SOURCE[0]} != "$0" ]] || main "$@"

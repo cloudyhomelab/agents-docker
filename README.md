@@ -79,6 +79,7 @@ CODEX_IMAGE_TAG=0.152.0 codex
 AGENT_MEMORY=16g gemini
 AGENT_RUNTIME=docker claude
 AGENT_CONFIG_REPO=https://github.com/you/agent-config.git claude
+LLAMA_SWAP_URL=http://host.containers.internal:8080 opencode
 ```
 
 | Variable | Effect |
@@ -88,6 +89,7 @@ AGENT_CONFIG_REPO=https://github.com/you/agent-config.git claude
 | `AGENT_MEMORY` | Raise the container memory cap |
 | `JAVA_VERSION` | Forwarded only when set, so `.sdkmanrc` decides otherwise |
 | `AGENT_CONFIG_REPO` | Personal Claude config repo, see below |
+| `LLAMA_SWAP_URL` | llama-swap server for opencode, see below |
 
 Behaviour:
 
@@ -116,6 +118,18 @@ Carries your Claude instructions and skills to every machine. Export it in your 
   - `statusline.sh`, set as the status line in `~/.claude/settings.json` unless one is already set
 - A skill deleted from the repo loses its link; a non-link file is never replaced.
 - If the repo is unreachable, the last copy is used.
+
+#### Local models with llama-swap (`LLAMA_SWAP_URL`)
+
+Offers the models of a [llama-swap](https://github.com/mostlygeek/llama-swap) server in opencode. Export it in your shell rc.
+
+- Base URL of the server, with or without `/v1`.
+  - llama-swap on another machine: its address, e.g. `http://192.168.1.20:8080`
+  - llama-swap on this host under podman: `http://host.containers.internal:8080`
+- On each start the opencode image reads `/v1/models` and adds a `llama-swap` provider with one model per entry, so models added to llama-swap appear on the next start. Pick one with `/models`.
+- The provider comes in through `OPENCODE_CONFIG`, merged over your own config files, which are never written. An `OPENCODE_CONFIG` you set yourself is kept and llama-swap is left out.
+- No context limits are set, since llama-swap does not report them.
+- If the server is unreachable, opencode starts without the provider.
 
 ## Verifying the Images
 

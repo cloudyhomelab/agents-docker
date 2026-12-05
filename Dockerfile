@@ -87,7 +87,7 @@ ARG OPENCODE_VERSION
 # The postinstall picks the x64 binary by the build host's CPU (AVX2 or
 # baseline), so the image carries whichever the builder supports.
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
-    npm install -g --prefix /usr/local opencode-ai@"${OPENCODE_VERSION}" \
+    npm install -g --prefix /usr/local @opencode/cli@"${OPENCODE_VERSION}" \
     && install -d -o agent -g agent \
         /home/agent/.config /home/agent/.config/opencode \
         /home/agent/.local /home/agent/.local/share /home/agent/.local/share/opencode \
