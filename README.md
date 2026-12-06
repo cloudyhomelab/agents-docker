@@ -128,7 +128,7 @@ Offers the models of a [llama-swap](https://github.com/mostlygeek/llama-swap) se
   - llama-swap on this host under podman: `http://host.containers.internal:8080`
 - On each start the opencode image reads `/v1/models` and adds a `llama-swap` provider with one model per entry, so models added to llama-swap appear on the next start. Pick one with `/models`.
 - The provider comes in through `OPENCODE_CONFIG`, merged over your own config files, which are never written. An `OPENCODE_CONFIG` you set yourself is kept and llama-swap is left out.
-- No context limits are set, since llama-swap does not report them.
+- A model's `context_length` becomes its context limit, which opencode needs for automatic compaction. Models that report none get 128K.
 - If the server is unreachable, opencode starts without the provider.
 
 ## Verifying the Images
