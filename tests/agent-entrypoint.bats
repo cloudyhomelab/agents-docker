@@ -272,14 +272,14 @@ commit_remote() {
   [ ! -e "${claude_dir}" ]
 }
 
-# A server listing two models, one with a display name, plus the opencode
-# config directory the opencode image has.
+# A server listing two models, one with a display name and a context length
+# that is not the fallback, plus the opencode config directory the opencode image has.
 make_llama_swap() {
   mkdir -p "${opencode_dir}" "${TMP}/server/v1"
   cat > "${TMP}/server/v1/models" <<'EOF'
 {"object":"list","data":[
-  {"id":"qwen3-coder","object":"model","name":"Qwen3 Coder"},
-  {"id":"gemma","object":"model"}
+  {"id":"qwen3-coder","object":"model","name":"Qwen3 Coder","context_length":32768},
+  {"id":"gemma","object":"model","context_length":null}
 ]}
 EOF
   export LLAMA_SWAP_URL="file://${TMP}/server"
@@ -291,7 +291,7 @@ EOF
   [ "$status" -eq 0 ]
   [ "${lines[-1]}" = "${llama_swap_config}" ]
   run jq -c '.providers["llama-swap"] | [.settings.baseURL, .models]' "${llama_swap_config}"
-  [ "$output" = "[\"file://${TMP}/server/v1\",{\"qwen3-coder\":{\"name\":\"Qwen3 Coder\"},\"gemma\":{}}]" ]
+  [ "$output" = "[\"file://${TMP}/server/v1\",{\"qwen3-coder\":{\"name\":\"Qwen3 Coder\",\"limit\":{\"context\":32768}},\"gemma\":{\"limit\":{\"context\":131072}}}]" ]
 }
 
 @test "a trailing /v1 or slash on LLAMA_SWAP_URL is not doubled" {

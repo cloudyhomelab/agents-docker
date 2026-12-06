@@ -24,6 +24,8 @@ opencode_dir="/home/agent/.config/opencode"
 llama_swap_config="/tmp/opencode-llama-swap.json"
 # seconds; an unreachable server must not hold up the session for long
 llama_swap_timeout=5
+# tokens; for models whose context_length is null, so automatic compaction still works
+llama_swap_default_context=131072
 
 # Each file is parsed rather than merely probed for: a .sdkmanrc that sets only
 # other candidates must not shadow a .java-version sitting beside it.
@@ -126,8 +128,8 @@ sync_agent_config() {
 }
 
 # Passed as OPENCODE_CONFIG, which opencode merges over the global config, so
-# the user's own files are never written. No context limits: /v1/models does
-# not report them.
+# the user's own files are never written. opencode compacts automatically only
+# for models with a context limit, hence the fallback.
 configure_llama_swap() {
     [[ -n ${LLAMA_SWAP_URL:-} && -d ${opencode_dir} ]] || return 0
     if [[ -n ${OPENCODE_CONFIG:-} ]]; then
@@ -143,7 +145,7 @@ configure_llama_swap() {
         return 0
     fi
 
-    if ! jq --arg url "${base}/v1" '
+    if ! jq --arg url "${base}/v1" --argjson default_context "${llama_swap_default_context}" '
         if (.data | length) == 0 then error("no models") else . end
         | {
             "$schema": "https://opencode.ai/config.json",
@@ -154,7 +156,13 @@ configure_llama_swap() {
                     settings: {baseURL: $url},
                     models: (.data | map({
                         key: .id,
-                        value: (if (.name // "") == "" then {} else {name} end)
+                        value: (
+                            (if (.name // "") == "" then {} else {name} end)
+                            + {limit: {context: (
+                                if (.context_length | type) == "number" and .context_length > 0
+                                then .context_length else $default_context end
+                            )}}
+                        )
                     }) | from_entries)
                 }
             }
