@@ -19,7 +19,7 @@ variable "BASE_DIGEST" { default = "sha256:5deb392f72f6deca642bc30e9e3ed9614854b
 variable "CLAUDE_VERSION" { default = "2.1.353" }
 variable "CODEX_VERSION" { default = "0.179.0" }
 variable "GEMINI_VERSION" { default = "0.74.1" }
-variable "OPENCODE_VERSION" { default = "2.6.4" }
+variable "OPENCODE_VERSION" { default = "2.6.6" }
 
 variable "LOCAL" { default = true }
 
