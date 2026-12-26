@@ -13,8 +13,8 @@ variable "REVISION" { default = "" }
 # The base the agents are built on: the tag for the reader, the digest for the
 # build. check-base-updates.sh moves both to the newest tag the base publish
 # has landed; the publish workflow passes them on as the OCI base labels.
-variable "BASE_TAG" { default = "2026.12.21.1037" }
-variable "BASE_DIGEST" { default = "sha256:8365382014f299d00f67d358660a8f1c68634c7e5a5515dfaa69582605baf415" }
+variable "BASE_TAG" { default = "2026.12.26.0126" }
+variable "BASE_DIGEST" { default = "sha256:491c24f86788c7384f2c89f597d2d002fb061fecb669cf962bd0e80fd7a2cb54" }
 
 variable "CLAUDE_VERSION" { default = "2.1.358" }
 variable "CODEX_VERSION" { default = "0.180.0" }
