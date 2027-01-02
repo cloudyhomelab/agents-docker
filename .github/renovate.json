@@ -12,6 +12,7 @@
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
+      "description": "workflow changes are committed as ci, not chore",
       "matchManagers": ["github-actions"],
       "semanticCommitType": "ci"
     },
