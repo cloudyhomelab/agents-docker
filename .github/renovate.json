@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["github-actions", "dockerfile"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": null,
+  "platformCommit": "enabled",
+  "automergeStrategy": "squash",
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "description": "workflow changes are committed as ci, not chore",
+      "matchManagers": ["github-actions"],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "one pull request for minor and patch releases, merged once validation passes; a major waits for review",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "github-actions",
+      "automerge": true
+    },
+    {
+      "description": "same tag rebuilt upstream, or a patch release; merge once the base build passes",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["digest", "patch"],
+      "automerge": true
+    }
+  ]
+}
