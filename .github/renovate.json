@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["github-actions", "dockerfile"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": null,
+  "platformCommit": "enabled",
+  "automergeStrategy": "squash",
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "description": "one monthly pull request for every action; the day is left open because the workflow runs once a day",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions",
+      "separateMajorMinor": false,
+      "semanticCommitType": "ci",
+      "schedule": ["* * 1 * *"],
+      "automerge": true
+    },
+    {
+      "description": "same Debian tag rebuilt upstream; merge once the base build passes",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": true
+    }
+  ]
+}
