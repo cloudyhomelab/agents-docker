@@ -12,17 +12,20 @@
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "one pull request for every action; merge once validation passes",
       "matchManagers": ["github-actions"],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "one pull request for minor and patch releases, merged once validation passes; a major waits for review",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
       "groupName": "github-actions",
-      "separateMajorMinor": false,
-      "semanticCommitType": "ci",
       "automerge": true
     },
     {
-      "description": "same Debian tag rebuilt upstream; merge once the base build passes",
+      "description": "same tag rebuilt upstream, or a patch release; merge once the base build passes",
       "matchManagers": ["dockerfile"],
-      "matchUpdateTypes": ["digest"],
+      "matchUpdateTypes": ["digest", "patch"],
       "automerge": true
     }
   ]
