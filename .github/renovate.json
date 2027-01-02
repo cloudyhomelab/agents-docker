@@ -12,12 +12,11 @@
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "one monthly pull request for every action; the day is left open because the workflow runs once a day",
+      "description": "one pull request for every action; merge once validation passes",
       "matchManagers": ["github-actions"],
       "groupName": "github-actions",
       "separateMajorMinor": false,
       "semanticCommitType": "ci",
-      "schedule": ["* * 1 * *"],
       "automerge": true
     },
     {
